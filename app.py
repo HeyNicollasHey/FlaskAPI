@@ -220,6 +220,49 @@ def excluir_aluno(id):
     finally:
         conn.close()
 
+@app.route("/api/alunos/<int:id>", methods=["PATCH"])
+def atualizar_email(id):
+    dados = request.get_json(silent=True)
+
+    if not isinstance(dados, dict):
+        return jsonify({
+            "erro": "Envie um objeto JSON"
+        }), 400
+
+    email = dados.get("email")
+
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({
+            "erro": "O email e obrigatorio"
+        }), 400
+
+    conn = conectar()
+
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute("""
+                UPDATE alunos
+                SET email = %s
+                WHERE id = %s
+                RETURNING id, nome, email, curso
+            """, (email.strip(), id))
+
+            aluno = cursor.fetchone()
+
+        if aluno is None:
+            conn.rollback()
+
+            return jsonify({
+                "erro": "Aluno nao encontrado"
+            }), 404
+
+        conn.commit()
+
+        return jsonify(dict(aluno)), 200
+
+    finally:
+        conn.close()
+
 if __name__ == "__main__":
     criar_tabela()
     app.run(debug=True, port=5000)
